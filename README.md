@@ -1,12 +1,39 @@
 # Academic Projects
-This repository contains academic projects developed during my MSc in Financial Risk and Data Analysis at Sapienza University of Rome. Topics include statistical modeling, machine learning, and financial econometrics.
 
-The content is currently being updated. I will soon upload previous works completed during the program.
+Coursework and research projects in quantitative finance, completed during my graduate studies at **Bocconi University** and **Sapienza University of Rome**. Topics include derivatives pricing, fixed income, market risk and financial econometrics.
 
-## Included projects
+## Bocconi University
 
-- [Hidden Markov Model with Skew Normal Distribution](HMM_Regime_Detection_Final.md): An R-based project for modeling financial time series with regime-switching dynamics using Hidden Markov Models and skew-normal emissions. Includes simulation, parameter estimation, Extreme Value Theory (EVT) for tail risk modeling, and Value-at-Risk (VaR) analysis with visualization of state-dependent behavior.
+*Specialized Master in Quantitative Finance (MAFINRISK), in progress*
 
-- [Zero-Coupon Yield Curve Estimation](ZeroCoupon_Curve.pdf): A Python-based project on zero-coupon yield curve construction using bootstrapping, interpolation, and the Nelson-Siegel-Svensson model to analyze interest rate dynamics and macroeconomic signals.
+| Project | Summary | Methods | Tools |
+|---|---|---|---|
+| [**Structured Certificate Valuation**](bocconi-mafinrisk/efficiency-growth-certificate/) | Valuation of a Commerzbank certificate on a volatility-controlled index, compared with its issue price | Black–Scholes, curve bootstrapping, Monte Carlo | Python, Excel |
 
-- [Cox-Ross-Rubinstein & Black-Scholes Convergence](crr-bs-convergence/): A Python-based project implementing the CRR binomial option pricing model and demonstrating its convergence to the Black-Scholes continuous-time limit. Includes European and American option pricing, CRR and Jarrow-Rudd parametrisations, and an interactive Plotly dashboard. 👉 [Open Interactive Dashboard](https://htmlpreview.github.io/?https://raw.githubusercontent.com/FedericoGasparri/Academic-projects/main/crr-bs-convergence/crr_bs_dashboard.html)
+## Sapienza University of Rome
+
+*MSc in Financial Risk and Data Analysis*
+
+| Project | Summary | Methods | Tools |
+|---|---|---|---|
+| [**Market Regime Detection**](sapienza-msc/hmm-regime-detection/) | Regime identification on the STOXX Europe 600, applied to risk management | Hidden Markov Models, skew-normal emissions, EVT, VaR | R |
+| [**Binomial to Black–Scholes Convergence**](sapienza-msc/crr-bs-convergence/) | Option pricing library with an interactive convergence [dashboard](https://htmlpreview.github.io/?https://raw.githubusercontent.com/FedericoGasparri/Academic-projects/main/sapienza-msc/crr-bs-convergence/crr_bs_dashboard.html) | CRR and Jarrow–Rudd trees, American options | Python, Plotly |
+| [**Zero-Coupon Yield Curve**](sapienza-msc/zero-coupon-yield-curve/) | Euro zero-coupon curve built from Euribor and swap rates | Bootstrapping, interpolation, Nelson–Siegel–Svensson | Python |
+
+## Repository structure
+
+```
+Academic-projects/
+├── bocconi-mafinrisk/
+│   └── efficiency-growth-certificate/
+└── sapienza-msc/
+    ├── crr-bs-convergence/
+    ├── hmm-regime-detection/
+    └── zero-coupon-yield-curve/
+```
+
+Each folder has its own README with the scope, the method and, for group work, the co-authors.
+
+---
+
+For independent work, see [Personal Projects](https://github.com/FedericoGasparri/Personal-projects).

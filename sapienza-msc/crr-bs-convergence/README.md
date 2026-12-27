@@ -21,7 +21,7 @@ Key features:
 ## Project structure
 
 ```
-crr_bs_convergence/
+crr-bs-convergence/
 ├── main.py                  # CLI entry point
 ├── requirements.txt
 ├── src/
@@ -31,9 +31,8 @@ crr_bs_convergence/
 │   └── visualization.py     # Plotly figures + HTML dashboard
 ├── notebooks/
 │   └── analysis.ipynb       # End-to-end Jupyter notebook
-├── tests/
+└── tests/
     └── test_models.py       # pytest unit tests
-
 ```
 
 ---
@@ -42,8 +41,8 @@ crr_bs_convergence/
 
 ```bash
 # 1. Clone and install
-git clone https://github.com/your-username/crr-bs-convergence.git
-cd crr-bs-convergence
+git clone https://github.com/FedericoGasparri/Academic-projects.git
+cd Academic-projects/sapienza-msc/crr-bs-convergence
 pip install -r requirements.txt
 
 # 2. Run with paper parameters (S0=27, K=25, σ=20%, r=1.5%, T=0.41yr)
@@ -77,7 +76,7 @@ params = OptionParams(
 )
 
 print(black_scholes(params))          # 5.5735
-print(crr_price(params, N=100))       # ≈ 5.57xx (converging)
+print(crr_price(params, N=100))       # 5.5536 (converging)
 
 fig = convergence_plot(params)
 fig.show()                            # interactive Plotly figure
@@ -139,13 +138,14 @@ where the right-hand side is the Black-Scholes price. The key ingredient is the 
 
 ## Results (paper parameters)
 
-| N   | CRR price | JR price  | \|err CRR\| | \|err JR\|  |
-|-----|-----------|-----------|-------------|-------------|
-| 5   | 0.398xx   | 0.401xx   | ~0.020      | ~0.017      |
-| 10  | 0.406xx   | 0.408xx   | ~0.012      | ~0.010      |
-| 50  | 0.415xx   | 0.416xx   | ~0.003      | ~0.002      |
-| 100 | 0.417xx   | 0.418xx   | ~0.001      | ~0.001      |
-| BS  | 0.4186xx  | —         | 0.000000    | 0.000000    |
+| N   | CRR price | JR price | \|err CRR\| | \|err JR\| |
+|-----|-----------|----------|-------------|------------|
+| 5   | 0.51186   | 0.50744  | 0.00494     | 0.00936    |
+| 10  | 0.49882   | 0.50431  | 0.01797     | 0.01249    |
+| 50  | 0.51527   | 0.51342  | 0.00153     | 0.00337    |
+| 100 | 0.51386   | 0.51548  | 0.00293     | 0.00132    |
+
+Black–Scholes reference price: **0.51679**. The error does not shrink monotonically, because binomial prices oscillate around the limit.
 
 ---
 
@@ -153,7 +153,7 @@ where the right-hand side is the Black-Scholes price. The key ingredient is the 
 
 View the full interactive Plotly dashboard directly in the browser:
 
-👉 [Open Dashboard](https://htmlpreview.github.io/?https://raw.githubusercontent.com/FedericoGasparri/Academic-projects/main/crr-bs-convergence/crr_bs_dashboard.html)
+👉 [Open Dashboard](https://htmlpreview.github.io/?https://raw.githubusercontent.com/FedericoGasparri/Academic-projects/main/sapienza-msc/crr-bs-convergence/crr_bs_dashboard.html)
 
 ---
 

@@ -4,7 +4,8 @@
 
 Bocconi University, MAFINRISK. Derivatives course, Prof. Davide Maspero, December 2026
 
-📄 [Read the full report](Certificate_Valuation_Report.pdf)
+📄 [Read the full report](Certificate_Valuation_Report.pdf)  
+💻 [View the Python code](certificate_analysis.py)
 
 ## Overview
 
@@ -28,6 +29,17 @@ The certificate is economically a European call on a volatility-controlled index
 | Settlement amount at maturity | EUR 135.75 |
 
 The certificate was issued at more than twice its model value. The favourable final payoff came from the subsequent rally in euro bonds and does not justify the issue price.
+
+## Running the code
+
+`certificate_analysis.py` rebuilds the index and the zero curve, values the certificate, runs the Monte Carlo simulation and draws the report's figures.
+
+```bash
+pip install numpy pandas scipy matplotlib openpyxl
+python certificate_analysis.py Groupwork_data_students.xlsx
+```
+
+The input workbook was supplied with the assignment and is not included in this repository. The figures use the TeX Gyre Pagella font.
 
 ## Authors
 

@@ -1,0 +1,8 @@
+data/*.xls
+results/arrays/
+__pycache__/
+.pytest_cache/
+.venv/
+*.aux
+*.log
+*.out

@@ -1,0 +1,332 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.9]{helvet}
+\usepackage[margin=2.45cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx,booktabs,array,caption,enumitem,titlesec,fancyhdr,microtype,xcolor,placeins}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink]{hyperref}
+\definecolor{ink}{HTML}{0F3F78}
+\graphicspath{{figures/}}
+\input{generated/numbers}
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,skip=5pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{15pt plus 3pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt}{3pt}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\small Tuning, calibration and capital}\fancyhead[R]{\small F.\ Gasparri}
+\fancyfoot[C]{\small\thepage}\setlength{\headheight}{14pt}
+\theoremstyle{plain}\newtheorem{proposition}{Proposition}\newtheorem{corollary}{Corollary}
+\theoremstyle{remark}\newtheorem*{remark}{Remark}
+\newcommand{\E}{\mathbb{E}}\newcommand{\PP}{\mathbb{P}}
+\DeclareMathOperator{\EL}{EL}\DeclareMathOperator{\LGD}{LGD}\DeclareMathOperator{\EAD}{EAD}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+\newcommand{\note}[1]{\par\vspace{3pt}{\footnotesize\textit{Notes.} #1\par}}
+\setlength{\parskip}{0pt}\setlength{\parindent}{1.4em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\hypersetup{pdftitle={When Does Tuning Matter? Hyperparameters, Calibration and Regulatory Capital in Credit Default Models},pdfauthor={Federico Gasparri}}
+
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries When Does Tuning Matter?\par}\vspace{5pt}
+{\Large Hyperparameters, Calibration and Regulatory Capital\\[2pt] in Credit Default Models\par}\vspace{13pt}
+{\large Federico Gasparri\par}\vspace{3pt}
+{\normalsize December 2026\par}
+\end{center}
+\vspace{4pt}
+\begin{abstract}\noindent
+Machine learning models of default are usually tuned and compared by the area under the ROC curve (AUC), while a bank's capital depends on the level and the dispersion of the estimated probabilities of default. This paper follows a random forest for credit card clients from its hyperparameters to the internal-ratings-based capital requirement. Three results follow. First, tuning raises the AUC by about \tAUCFull, but the choice of search method is immaterial: \rsThirty\% of the cross-validated gain from a grid of 576 configurations is reached, on average, by 30 random draws. Second, training on a balanced sample, a common remedy for rare defaults, leaves the AUC unchanged and raises expected loss by \balEL\%. Capital rises by only \balUL\%, because the regulatory formula peaks at a PD of \peak\%, so capital alone is a poor alarm for this error. Third, the effect of tuning on capital changes sign with calibration. The tuned forest requires \tULFullAbs\% more capital than the default one when raw probabilities are used, and \tULIsoAbs\% less once both are calibrated. The reason is that the formula is concave in the PD and therefore rewards overconfident models. The reversal appears in portfolios with a default rate above about 10\%; at lower rates miscalibration distorts the size of the saving but not its sign. Capital savings attributed to a better model should be measured only after calibration.
+
+\vspace{6pt}\noindent\textbf{Keywords:} probability of default, random forest, hyperparameter tuning, calibration, class imbalance, IRB approach, regulatory capital, model risk.
+\end{abstract}
+
+\section{Introduction}
+
+A bank that uses the internal-ratings-based (IRB) approach estimates a probability of default (PD) for each client and enters it into a formula set by the regulator. The PD therefore plays two roles. It ranks clients, and its level sets provisions and capital. Machine learning studies of credit default concentrate on the first role. Hyperparameters are chosen to maximise the AUC, which depends only on the ranking and is unchanged by any increasing transformation of the scores \cite{lessmann}.
+
+This paper asks what the second role implies for modelling choices that are normally judged by the first. The starting point is a coursework project that compared grid search, randomized search and Bayesian optimization for a random forest on the credit card data of Yeh and Lien \cite{yeh}. The three methods reached almost the same AUC. The project left open whether the gain from tuning is economically relevant, and whether the preparation of the data, a sample balanced between defaults and non-defaults, matters more than the search. The contribution is threefold.
+\begin{enumerate}
+\item A complete table of cross-validated and test scores for the 576 configurations of the original grid. Search strategies can be replayed on it thousands of times, which separates the merit of a method from the luck of one run.
+\item Two simple properties of the IRB formula for revolving retail exposures. Capital is concave in the PD, so more information lowers capital when models are calibrated, and overconfidence lowers it when they are not.
+\item A measurement of the effect of tuning, sample balancing, calibration and model class on expected loss and capital, over ten random splits of the data with the tuning repeated inside each one.
+\end{enumerate}
+
+The closest study is Alonso and Carb\'o \cite{alonso}, who translate the predictive gains of machine learning into savings of regulatory capital. The harm that rebalancing does to calibration is documented in the medical literature \cite{goorbergh} and its correction is known \cite{elkan,dalpozzolo}. Probst, Boulesteix and Bischl \cite{probst} find that random forests gain little from tuning. This paper connects the three strands through the shape of the capital formula.
+
+\section{Data and starting point}\label{sec:data}
+
+The data cover 30,000 credit card clients of a Taiwanese bank, observed from April to September 2005 \cite{yeh}. The 23 variables include the credit limit, demographic characteristics, six months of repayment status, bill amounts and payments. The outcome is default on the payment due in the following month.
+
+\textbf{Original pipeline.} The coursework removed \nInvalid{} records with undefined category codes, drew as many non-defaults as defaults, encoded repayment status with indicator variables and split the balanced sample 70/30. Table~\ref{tab:rep} reproduces its results exactly. Tuning raises the AUC by \repGain{} for grid search ($p=\repP$ in a DeLong test \cite{delong}). The differences between the search methods are not significant ($p=\repRG$ for randomized and $p=\repBG$ for Bayesian against grid search).
+
+The last two columns evaluate the same models at the default rate of the population, using the non-defaults that the coursework had discarded. The precision of the tuned model falls from \repPrec\% to \repPrecPop\%. Its average PD is \repPD\%, against a default rate of \repRate\%. The ranking is unaffected, but the probabilities cannot be used as they are.
+
+\begin{table}[t]\centering\small
+\caption{Reproduction of the coursework and evaluation at the population default rate}\label{tab:rep}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+& \multicolumn{4}{c}{Balanced test sample} & \multicolumn{2}{c}{Population}\\ \cmidrule(lr){2-5}\cmidrule(l){6-7}
+Random forest & Accuracy (\%) & AUC & Precision (\%) & Recall (\%) & Precision (\%) & Average PD (\%)\\ \midrule
+\tabinput{generated/replication}\bottomrule
+\end{tabular}
+\note{Precision and recall use a threshold of 0.5. Population columns reweight defaults and non-defaults to a default rate of \repRate\%.}
+\end{table}
+
+\textbf{Sample used here.} The rest of the paper makes two further exclusions. It drops \nDup{} duplicated records and \nArrears{} clients who are three or more months in arrears at the observation date. Under the regulation these clients are already in default, so their PD is one and they lie outside the scope of a PD model \cite{crr}. The final sample has \nPerf{} clients, \nFeat{} features after encoding and a default rate of \rate\%.
+
+\textbf{Exposure.} Exposure at default is the last bill plus 10\% of the undrawn limit, the standardised conversion factor for commitments that the bank can cancel unconditionally. Loss given default is 50\%, the input floor for qualifying revolving exposures \cite{crr}. Both are assumptions, since the data contain no information on recoveries or later drawings. Section~\ref{sec:robust} varies them.
+
+\section{Capital and the distribution of PDs}\label{sec:capital}
+
+For a client with probability of default $p$, the IRB approach sets expected loss and the capital requirement for unexpected loss, per unit of exposure, to
+\begin{equation}\label{eq:irb}
+\EL(p)=\LGD\, p,\qquad
+K(p)=\LGD\left[\Phi\!\left(\frac{\Phi^{-1}(p)+\sqrt{R}\,\Phi^{-1}(0.999)}{\sqrt{1-R}}\right)-p\right],
+\end{equation}
+where $R$ is the correlation with a single systematic factor \cite{vasicek,gordy}. For qualifying revolving retail exposures, such as credit cards, $R=4\%$ \cite{cre31}. Risk-weighted assets are $12.5\,K$ times exposure, and PDs are floored at 0.10\%. Expected loss is covered by provisions and $K$ by own funds.
+
+\begin{proposition}[Shape of the capital requirement]\label{prop:shape}
+For constant $R$, $K$ is strictly concave in $p$ for every $p>\Phi\big(-\Phi^{-1}(0.999)/\sqrt{R}\big)$. With $R=4\%$ this bound is $\Phi(-15.5)$, so $K$ is concave at any PD of practical interest. It has a single maximum, at $p=\peak\%$.
+\end{proposition}
+
+Figure~\ref{fig:formula}(a) shows the two components. Expected loss grows in proportion to the PD, while capital flattens and then falls, because a default that is almost certain is no longer unexpected. A PD of 50\% requires \kHalf\% of exposure, close to the \kRate\% required at the actual default rate of \rate\%.
+
+\begin{proposition}[Information lowers capital]\label{prop:info}
+Let $\mathcal{F}_1\subset\mathcal{F}_2$ be the information used by two calibrated models, $p_i=\PP(Y=1\mid\mathcal{F}_i)$, and let exposure be known to both. Then $\E[\EAD\,K(p_2)]\le\E[\EAD\,K(p_1)]$, while expected loss is the same. The floor on PDs is ignored.
+\end{proposition}
+
+A model that separates clients better therefore needs less capital for the same portfolio, provided that it is calibrated. The same inequality works against the regulator when it is not.
+
+\begin{corollary}[Overconfidence lowers capital]\label{cor:over}
+Let $p$ be calibrated and let $\tilde p=h(p)$, with $h$ increasing, have the same mean as $p$. If $h$ crosses the identity once from below, so that low PDs are too low and high PDs too high, then $\E[K(\tilde p)]\le\E[K(p)]$. The inequality is reversed if $h$ crosses once from above.
+\end{corollary}
+
+Figure~\ref{fig:formula}(b) quantifies the corollary. It takes a calibrated model, stretches or compresses its log-odds, and restores the average PD. The horizontal axis is the calibration slope, the coefficient of a logistic regression of outcomes on predicted log-odds. A slope below one means that PDs are too spread out. With a slope of 0.8 capital falls by \confLow\%, and with 1.2 it rises by \confHigh\%. No information has been gained or lost in either case. Proofs are in Appendix~\ref{app:proofs}.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{formula}
+\caption{Expected loss and capital per unit of exposure as functions of the PD (a), and capital of a calibrated portfolio when its PDs are made too dispersed or too compressed (b). LGD is 50\% and $R$ is 4\%.}\label{fig:formula}
+\end{figure}
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Models and hyperparameters}
+
+A random forest averages trees grown on bootstrap samples, with a random subset of features at each split \cite{breiman}. The default configuration of scikit-learn grows 100 trees until the leaves are pure. The hyperparameters are those of the coursework (Table~\ref{tab:tuning}). Logistic regression on standardised features and gradient boosting with fixed, conservative settings serve as benchmarks.
+
+\textbf{Search strategies.} Grid search evaluates all configurations. Randomized search draws $n$ of them, and the probability that at least one belongs to the best fraction $q$ is $1-(1-q)^n$, whatever the number of hyperparameters \cite{bergstra}. Bayesian optimization uses past scores to propose the next configuration, here with the Tree-structured Parzen Estimator (TPE) in Optuna \cite{tpe,optuna}.
+
+\textbf{Replaying the searches.} Every grid point is scored once by five-fold cross-validation on a balanced training sample and, after refitting, on a test sample of 30\% of clients at the population default rate. Searches are then simulated by looking up the stored scores: 10,000 runs of random search and 300 of TPE. The cost is contained by two exact shortcuts. A forest of 100 trees is the first part of a forest of 500 grown with the same seed. In addition, a node can be split only if it holds at least $\max(s,2\ell)$ clients, where $s$ is the minimum split size and $\ell$ the minimum leaf size. With leaves of at least five clients, split thresholds of 2, 5 and 10 are therefore the same model, and the 576 grid points contain only \distinct{} distinct forests.
+
+\subsection{From scores to PDs}\label{sec:cal}
+
+Each model is turned into PDs in four ways.
+\begin{enumerate}[label=(\roman*)]
+\item \textbf{Balanced, no correction.} The model is trained on all defaults and an equal number of non-defaults, and its output is used directly, as in the coursework.
+\item \textbf{Balanced, prior corrected.} If sampling depends only on the outcome, Bayes' rule recovers the population probability from the balanced one, $p_b$:
+\begin{equation}\label{eq:prior}
+p=\frac{\pi\,p_b}{\pi\,p_b+(1-\pi)(1-p_b)},
+\end{equation}
+where $\pi$ is the population default rate \cite{elkan,dalpozzolo}. The map is increasing, so the AUC does not change.
+\item \textbf{Full sample.} The model is trained on all clients with the same hyperparameters.
+\item \textbf{Full sample, isotonic.} An increasing step function is fitted to out-of-fold predictions on the training sample and applied to the output of (iii) \cite{zadrozny,niculescu}.
+\end{enumerate}
+
+\subsection{Evaluation}
+
+The comparison uses ten random stratified splits, with 70\% of clients for development. In each one the forest is tuned again, by 15 random draws and three-fold cross-validation on the development sample only, so that the test data never influence the choice. Discrimination is measured by the AUC. Calibration is measured by the Brier score, the calibration slope and the expected calibration error over 20 groups. Expected loss and capital are weighted by exposure. Confidence intervals for differences use the correction of Nadeau and Bengio \cite{nadeau}, which allows for the overlap between splits. A Jeffreys test by rating grade, in the form used for supervisory validation \cite{ecb}, checks whether PDs are underestimated.
+
+\section{Does the search method matter?}\label{sec:tuning}
+
+Figure~\ref{fig:tuning}(a) shows the whole grid. Cross-validated AUC ranges from \cvWorst{} to \cvBest{}, with \cvDef{} for the default configuration. The winner improves the test AUC from \testDef{} to \testBest{}, a gain of \gridGain{} that is statistically significant ($p<0.001$). For comparison, Probst, Wright and Boulesteix report an average gain of 0.010 for random forests over 38 datasets \cite{probstrf}.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{tuning}
+\caption{Cross-validated and test AUC of all grid points (a), and best cross-validated AUC against the number of configurations evaluated (b). Lines are averages over simulated searches and bands cover 10\% to 90\% of them.}\label{fig:tuning}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\caption{Importance of each hyperparameter in the grid}\label{tab:tuning}
+\begin{tabular}{@{}llrrr@{}}\toprule
+Hyperparameter & Values & Winner & Range (AUC $\times 1000$) & Share of variance (\%)\\ \midrule
+\tabinput{generated/tuning}\bottomrule
+\end{tabular}
+\note{The range is the difference between the best and the worst average AUC over the values of one hyperparameter. The share is the variance of these averages over the variance of the whole grid. The remainder is due to interactions.}
+\end{table}
+
+The gain is real, but the winner is not special. Of the 576 configurations, \withinK{} lie within 0.001 of the best score, while the standard deviation of the AUC across folds is \foldSd. The rank correlation between cross-validated and test scores is \rankAll{} over the whole grid and \rankTop{} within its best quarter. Table~\ref{tab:tuning} breaks the scores down by hyperparameter. The two that limit the size of nodes, minimum leaf and minimum split, matter most, and both favour larger nodes. The number of features per split has no visible effect. The winner uses the largest values in the grid for both, which suggests that the grid stops too early. The random draws of Section~\ref{sec:capres}, which extend leaf size to ten, always select between seven and ten.
+
+Figure~\ref{fig:tuning}(b) replays the searches. After 10 evaluations random search has collected on average \rsTen\% of the cross-validated gain of the full grid over the default configuration, and TPE \tpeTen\%. After 30 the figures are \rsThirty\% and \tpeThirty\%. Fifty random draws, the budget of the coursework, reach the best 5\% of configurations in \hitFifty\% of runs, in line with the \hitTheory\% implied by $1-0.95^{50}$. On the test sample, the configuration found by 30 random draws has an average AUC of \rsThirtyTest, against \testBestFour{} for the grid winner. A small random search is enough here, and a single run cannot establish that one method is better than another.
+
+\section{Calibration}\label{sec:calres}
+
+Table~\ref{tab:models} reports the main comparison. Within each model the AUC hardly depends on the training sample, while calibration depends on it strongly. Without correction, the average PD of the tuned forest is \pdRaw\%, twice the default rate. Both the prior correction and the full sample repair the level.
+
+\begin{table}[t]\centering\footnotesize
+\caption{Discrimination, calibration and capital, averages over ten splits}\label{tab:models}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+& & & Average & Calibr. & Calibr. & Expected & Capital & Risk\\
+Model and training sample & AUC & Brier & PD (\%) & slope & error (\%) & loss (\%) & $K$ (\%) & weight (\%)\\ \midrule
+\tabinput{generated/models}\bottomrule
+\end{tabular}
+\note{Expected loss and capital are percentages of exposure. The default rate is \rate\%. With an LGD of 50\%, the loss rate realised on the test samples is \elReal\% of exposure. The last row assigns the average PD to every client.}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{reliability}
+\caption{Observed default rate against predicted PD, by groups of equal size, averages over ten splits. Points on the dashed line are calibrated.}\label{fig:rel}
+\end{figure}
+
+A second error survives in the dispersion of PDs and is less visible. The default forest has a slope of \slopeDef{}: its trees are grown until the leaves are pure, and its PDs are too extreme. The tuned forest has larger leaves, averages more and has a slope of \slopeTun{}, so its PDs are too compressed. Figure~\ref{fig:rel}(b) shows the two patterns, which lie on opposite sides of the diagonal at low PDs. Isotonic calibration brings both slopes close to one at no cost in AUC.
+
+Table~\ref{tab:back} applies the supervisory test to one split. The uncorrected PDs pass it in every grade, since they are far above the observed default rates, which shows the limit of a one-sided test. The default forest fails in the safest grade, where the observed default rate is about twice the estimate. The tuned forest underestimates the riskiest grade, or the two riskiest when it is trained on the balanced sample and corrected. After isotonic calibration no grade is rejected.
+
+\begin{table}[t]\centering\small
+\caption{Estimated PD and observed default rate by rating grade, first split (\%)}\label{tab:back}
+\begin{tabular}{@{}crrrrrrrrrr@{}}\toprule
+& \multicolumn{2}{c}{Tuned, balanced} & \multicolumn{2}{c}{Tuned, prior} & \multicolumn{2}{c}{Default, full} & \multicolumn{2}{c}{Tuned, full} & \multicolumn{2}{c}{Tuned, isotonic}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(l){10-11}
+Grade & PD & Obs. & PD & Obs. & PD & Obs. & PD & Obs. & PD & Obs.\\ \midrule
+\tabinput{generated/backtest}\bottomrule
+\end{tabular}
+\note{Eight grades of equal size, from the safest to the riskiest. Bold PDs are significantly underestimated at the 5\% level in a Jeffreys test.}
+\end{table}
+
+\FloatBarrier
+\section{Capital}\label{sec:capres}
+
+\subsection{The effect of tuning changes sign}
+
+Table~\ref{tab:flip} and Figure~\ref{fig:flip} compare the tuned with the default forest under the four ways of producing PDs. The AUC always improves. The effect on capital depends on calibration. With PDs from the full sample, the better model needs \tULFull\% capital (95\% interval \tULciFull). After isotonic calibration the effect is \tULIso\% (\tULciIso).
+
+\begin{table}[t]\centering\small
+\caption{Effect of tuning on discrimination, expected loss and capital}\label{tab:flip}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+& & \multicolumn{2}{c}{Expected loss (\%)} & \multicolumn{2}{c}{Capital $K$ (\%)}\\ \cmidrule(lr){3-4}\cmidrule(l){5-6}
+Training sample and calibration & AUC & Change & 95\% interval & Change & 95\% interval\\ \midrule
+\tabinput{generated/flip}\bottomrule
+\end{tabular}
+\note{Tuned against default forest, averages over ten splits. Changes are relative. Intervals use the Nadeau--Bengio correction.}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.94\textwidth]{flip}
+\caption{Relative effect of tuning on capital (a) and expected loss (b), with 95\% confidence intervals.}\label{fig:flip}
+\end{figure}
+
+Section~\ref{sec:capital} explains the reversal. The default forest is overconfident, and by Corollary~\ref{cor:over} its capital is too low: \ulDef\% of exposure, against \ulDefIso\% after calibration, an understatement of \defUnder\%. The tuned forest is underconfident, and its capital is too high: \ulTun\% against \ulTunIso\%, an overstatement of \tunOver\%. The two biases act in opposite directions and hide the benefit of better discrimination. Once they are removed, what remains is the effect of information in Proposition~\ref{prop:info}, and it has the expected sign.
+
+A bank that compared the two models on their raw output would conclude that tuning costs capital. A bank that moved from the tuned to the default forest would report a saving that comes from overfitting. Neither conclusion is visible in the AUC.
+
+\subsection{Balancing doubles expected loss and moves capital much less}
+
+Figure~\ref{fig:ranking} ranks the modelling choices, each one compared with the tuned forest trained on the full sample. The balanced sample without correction dominates. Expected loss rises by \balEL\%, to \elRaw\% of exposure, when the loss rate realised is \elReal\%. Capital rises by \balUL\%. The PDs of many clients have moved to the flat part of the formula, around its peak of \peak\%, where capital hardly reacts. The sum of the two components rises by \balTot\%. The AUC changes by \balAUC{} ($p=\balAUCp$), so neither the usual performance metric nor the capital requirement on its own reveals the size of the error. The comparison of expected with realised loss does.
+
+The remedy costs nothing. With the prior correction, the balanced sample gives almost the same capital as the full one (\ePriorUL\%).
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{ranking}
+\caption{Effect of single modelling choices on expected loss (a) and capital (b). The reference is the tuned forest trained on the full sample without calibration. The two panels have different scales.}\label{fig:ranking}
+\end{figure}
+
+\subsection{Model class}
+
+After isotonic calibration the class of model matters less than its preparation. Logistic regression loses \logitIsoAUC{} of AUC to the tuned forest and needs \logitIsoUL\% capital, with an interval of \logitIsoCi\%. Gradient boosting is not distinguishable from the tuned forest in AUC, and its capital differs by \gbmIsoUL\% (\gbmIsoCi\%). For comparison, giving every client the average PD would raise capital by \noModelUL\%. This is the value of risk differentiation in the portfolio, and a logistic regression already captures most of it.
+
+The risk weight of the calibrated tuned forest is \rwIso\%. It is above the 75\% of the standardised approach for regular retail exposures, as one would expect with a default rate of \rate\%.
+
+\FloatBarrier
+\section{Robustness}\label{sec:robust}
+
+\textbf{Lower default rates.} A default rate of \rate\% is far above that of an ordinary card portfolio. Equation~(\ref{eq:prior}) can move the PDs to any other rate, and reweighting defaults and non-defaults in the test sample reproduces the corresponding portfolio. This assumes that the characteristics of defaulting and of performing clients stay the same and only their proportions change. Figure~\ref{fig:rates} and Table~\ref{tab:rates} show the result. After calibration, tuning lowers capital by \isoMin\% to \isoMax\% at every default rate. The sign reversal is instead specific to high default rates: at 2\%, tuning lowers capital with or without calibration (\lowFull\% and \lowIso\%). The error from balancing becomes much worse. At a default rate of 2\%, uncorrected PDs overstate expected loss by a factor of \lowEL{} and capital by a factor of \lowUL.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{rates}
+\caption{Effect of tuning on capital (a) and overstatement caused by the balanced sample (b), for portfolios with different default rates. Logarithmic scales.}\label{fig:rates}
+\end{figure}
+
+\begin{table}[t]\centering\small
+\caption{Results for portfolios with different default rates}\label{tab:rates}
+\begin{tabular}{@{}rrrrrrr@{}}\toprule
+Default & \multicolumn{2}{c}{Tuned, isotonic (\%)} & \multicolumn{2}{c}{Effect of tuning on $K$ (\%)} & \multicolumn{2}{c}{Balanced over calibrated}\\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+rate (\%) & Exp.\ loss & Capital & Full sample & Isotonic & Exp.\ loss & Capital\\ \midrule
+\tabinput{generated/rates}\bottomrule
+\end{tabular}
+\note{The last two columns are ratios between the uncorrected balanced model and the calibrated one.}
+\end{table}
+
+\textbf{Regulatory inputs.} Table~\ref{tab:reg} changes the exposure and loss assumptions, and replaces the 4\% correlation with the function for other retail exposures, which falls from 16\% to 3\% as the PD rises. LGD scales both components and leaves relative effects unchanged. The conversion factor has little influence. With the other retail function the effect of tuning keeps its two signs but is smaller.
+
+\begin{table}[t]\centering\small
+\caption{Sensitivity to regulatory inputs (\%)}\label{tab:reg}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+& \multicolumn{2}{c}{Tuned, isotonic} & \multicolumn{2}{c}{Effect of tuning on $K$} & \multicolumn{2}{c}{Balanced over calibrated}\\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Assumption & Exp.\ loss & Capital & Full sample & Isotonic & Exp.\ loss & Capital\\ \midrule
+\tabinput{generated/regulation}\bottomrule
+\end{tabular}
+\note{Relative changes in the last four columns.}
+\end{table}
+
+\FloatBarrier
+\section{Limitations}
+
+\begin{itemize}
+\item \textbf{Horizon.} The outcome is a missed payment in the next month, while regulatory PDs refer to one year, to a definition of default based on 90 days past due and to long-run averages. Capital figures illustrate the mechanism and are not an estimate for a real bank.
+\item \textbf{One cross-section.} All clients are observed at the same date, in a period of stress for Taiwanese consumer credit. Random splits cannot show how calibration holds over time, which is where it usually fails.
+\item \textbf{Assumed exposure and loss.} LGD and conversion factors are regulatory values, equal for all clients. If they varied with the PD, the ranking of effects could change.
+\item \textbf{Variables.} The models include sex, age and marital status, as in the coursework. Their use in lending is restricted in many jurisdictions, and a model for production would need a separate review.
+\item \textbf{Search space.} The conclusions on search methods hold for a small and flat space. Models with more influential hyperparameters may reward a more careful search.
+\end{itemize}
+
+\section{Conclusion}
+
+Tuning a random forest improves its ranking of clients by a small and genuine amount, and a few dozen random draws are enough to obtain it. Whether this improvement reaches the bank's capital depends on a step that the AUC does not measure. The regulatory formula is concave in the PD, so it lowers capital for models that separate clients better and also for models that are merely overconfident. In these data, where one client in five defaults, the second effect was strong enough to reverse the first. At default rates below about 10\% it changed the size of the saving but not its sign.
+
+For model development the order of priorities is clear. First, restore the population default rate after any resampling. Second, calibrate the dispersion of PDs, not only their average. Third, tune, with a modest budget. For validation, a reported saving of capital should come with a calibration slope, and expected losses should be compared with realised ones in both directions, because capital alone reacts too little to a PD that is far too high.
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+This paper extends a group project written with Laura Anedda, Danilo Capaldi and Giuseppina Orefice, \emph{Grid Search vs Randomized Search for Hyperparameter Tuning} (Sapienza University of Rome, 2025). The original grid, the three searches and the balanced design are joint work. The analysis of calibration and capital, and any errors, are my own.
+
+\appendix
+\section{Proofs}\label{app:proofs}
+
+\textbf{Proposition~\ref{prop:shape}.} Write $g=\Phi^{-1}(p)$, $a=\sqrt{R/(1-R)}\,\Phi^{-1}(0.999)$ and $b=1/\sqrt{1-R}$, so that $K/\LGD=\Phi(a+bg)-p$. Then
+\[
+\frac{K'(p)}{\LGD}=b\,\frac{\varphi(a+bg)}{\varphi(g)}-1 .
+\]
+The derivative of the logarithm of the first term with respect to $g$ is $g-b(a+bg)=-ab-(b^2-1)g$. It is negative if and only if $g>-ab/(b^2-1)=-\Phi^{-1}(0.999)/\sqrt{R}$. As $g$ increases with $p$, $K'$ is decreasing above the corresponding PD. Setting $K'=0$ gives $(b^2-1)g^2+2abg+a^2-2\ln b=0$, whose larger root is the maximum; the smaller one lies below the bound.\hfill$\square$
+
+\medskip\noindent\textbf{Proposition~\ref{prop:info}.} By the tower property $p_1=\E[p_2\mid\mathcal{F}_1]$. Conditional Jensen for the concave function $K$ gives $\E[K(p_2)\mid\mathcal{F}_1]\le K(p_1)$. Multiply by $\EAD\ge 0$, which is $\mathcal{F}_1$-measurable, and take expectations. Expected loss is linear in $p$, so it is equal in the two cases.\hfill$\square$
+
+\medskip\noindent\textbf{Corollary~\ref{cor:over}.} Two variables with equal means, one an increasing transformation of the other with a single crossing from below, are ordered in the convex order, with $\tilde p$ more dispersed \cite[Theorem 3.A.44]{shaked}. The expectation of a concave function is then smaller for $\tilde p$.\hfill$\square$
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{2pt}
+\bibitem{optuna} T.~Akiba, S.~Sano, T.~Yanase, T.~Ohta and M.~Koyama. Optuna: A next-generation hyperparameter optimization framework. \emph{Proceedings of KDD}, 2623--2631, 2019.
+\bibitem{alonso} A.~Alonso and J.~M.~Carb\'o. Understanding the performance of machine learning models to predict credit default: A novel approach for supervisory evaluation. Banco de Espa\~na Working Paper 2105, 2021.
+\bibitem{cre31} Basel Committee on Banking Supervision. \emph{Basel Framework}, CRE31: IRB approach, risk weight functions, and CRE32: Risk components. Version effective 1 January 2023.
+\bibitem{tpe} J.~Bergstra, R.~Bardenet, Y.~Bengio and B.~K\'egl. Algorithms for hyper-parameter optimization. \emph{Advances in Neural Information Processing Systems}, 24, 2011.
+\bibitem{bergstra} J.~Bergstra and Y.~Bengio. Random search for hyper-parameter optimization. \emph{Journal of Machine Learning Research}, 13:281--305, 2012.
+\bibitem{breiman} L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+\bibitem{dalpozzolo} A.~Dal Pozzolo, O.~Caelen, R.~A.~Johnson and G.~Bontempi. Calibrating probability with undersampling for unbalanced classification. \emph{IEEE Symposium Series on Computational Intelligence}, 159--166, 2015.
+\bibitem{delong} E.~R.~DeLong, D.~M.~DeLong and D.~L.~Clarke-Pearson. Comparing the areas under two or more correlated receiver operating characteristic curves: A nonparametric approach. \emph{Biometrics}, 44(3):837--845, 1988.
+\bibitem{elkan} C.~Elkan. The foundations of cost-sensitive learning. \emph{Proceedings of IJCAI}, 973--978, 2001.
+\bibitem{ecb} European Central Bank. \emph{Instructions for reporting the validation results of internal models: IRB Pillar I models for credit risk}. 2019.
+\bibitem{crr} European Parliament and Council. Regulation (EU) No 575/2013 (CRR), as amended by Regulation (EU) 2024/1623, Articles 154, 163, 164 and 178.
+\bibitem{gordy} M.~B.~Gordy. A risk-factor model foundation for ratings-based bank capital rules. \emph{Journal of Financial Intermediation}, 12(3):199--232, 2003.
+\bibitem{lessmann} S.~Lessmann, B.~Baesens, H.-V.~Seow and L.~C.~Thomas. Benchmarking state-of-the-art classification algorithms for credit scoring. \emph{European Journal of Operational Research}, 247(1):124--136, 2015.
+\bibitem{nadeau} C.~Nadeau and Y.~Bengio. Inference for the generalization error. \emph{Machine Learning}, 52(3):239--281, 2003.
+\bibitem{niculescu} A.~Niculescu-Mizil and R.~Caruana. Predicting good probabilities with supervised learning. \emph{Proceedings of ICML}, 625--632, 2005.
+\bibitem{probst} P.~Probst, A.-L.~Boulesteix and B.~Bischl. Tunability: Importance of hyperparameters of machine learning algorithms. \emph{Journal of Machine Learning Research}, 20(53):1--32, 2019.
+\bibitem{probstrf} P.~Probst, M.~N.~Wright and A.-L.~Boulesteix. Hyperparameters and tuning strategies for random forest. \emph{WIREs Data Mining and Knowledge Discovery}, 9(3):e1301, 2019.
+\bibitem{shaked} M.~Shaked and J.~G.~Shanthikumar. \emph{Stochastic Orders}. Springer, 2007.
+\bibitem{goorbergh} R.~van den Goorbergh, M.~van Smeden, D.~Timmerman and B.~Van Calster. The harm of class imbalance corrections for risk prediction models: Illustration and simulation using logistic regression. \emph{Journal of the American Medical Informatics Association}, 29(9):1525--1534, 2022.
+\bibitem{vasicek} O.~Vasicek. The distribution of loan portfolio value. \emph{Risk}, 15(12):160--162, 2002.
+\bibitem{yeh} I.-C.~Yeh and C.-H.~Lien. The comparisons of data mining techniques for the predictive accuracy of probability of default of credit card clients. \emph{Expert Systems with Applications}, 36(2):2473--2480, 2009.
+\bibitem{zadrozny} B.~Zadrozny and C.~Elkan. Transforming classifier scores into accurate multiclass probability estimates. \emph{Proceedings of KDD}, 694--699, 2002.
+\end{thebibliography}
+\end{document}

@@ -12,7 +12,7 @@ Coursework and research projects in quantitative finance, completed during my gr
 
 ## Sapienza University of Rome
 
-*MSc in Financial Risk and Data Analysis*
+*MSc in Finance*
 
 | Project | Summary | Methods | Tools |
 |---|---|---|---|

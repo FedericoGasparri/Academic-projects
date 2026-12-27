@@ -97,9 +97,9 @@ class TestCRRPrice:
         assert err200 < err50  # monotonically improving (on average)
 
     def test_crr_paper_put(self, paper_params):
-        """CRR N=5 put price should match original paper value ≈ 0.40."""
+        """CRR N=5 put price should match the closed-form binomial sum (0.51186)."""
         price = crr_price(paper_params, 5)
-        assert abs(price - 0.40) < 0.05, f"Got {price:.5f}"
+        assert abs(price - 0.51186) < 1e-4, f"Got {price:.5f}"
 
     def test_american_ge_european(self, paper_params):
         """American put ≥ European put (early exercise premium)."""

@@ -2,7 +2,7 @@
 
 **Hidden Markov Models with skew-normal emissions**
 
-Sapienza University of Rome, MSc in Financial Risk and Data Analysis
+Sapienza University of Rome, MSc in Finance
 
 📄 [Read the full study, with R code](HMM_Regime_Detection_Final.md)
 
@@ -26,3 +26,7 @@ The study identifies latent market regimes in the daily log-returns of the STOXX
 | Regime-based strategy with VaR filter | 29.59% | 1.51 | −7.5% |
 
 The strategies are a simplified, didactic prototype, as discussed in the study's conclusions.
+
+## Author
+
+Federico Gasparri

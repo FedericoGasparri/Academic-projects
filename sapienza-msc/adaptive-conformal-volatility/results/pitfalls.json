@@ -1,0 +1,92 @@
+{
+ "correct|fixed": {
+  "coverage": 0.9006816360176557,
+  "early": 0.9107272727272726,
+  "width": 2.24740552816221,
+  "lower_nonpositive": 1.0
+ },
+ "correct|aci": {
+  "coverage": 0.89996438250329,
+  "early": 0.9005454545454544,
+  "width": 2.566852551023025,
+  "lower_nonpositive": 0.7859563610124812
+ },
+ "correct|agaci": {
+  "coverage": 0.9058350274572092,
+  "early": 0.9083636363636363,
+  "width": 2.406091604739714,
+  "lower_nonpositive": 0.9176114244960996
+ },
+ "zeros|fixed": {
+  "coverage": 0.8788029779895239,
+  "early": 0.7799090909090908,
+  "width": 2.235687822268076,
+  "lower_nonpositive": 0.8751853889899288
+ },
+ "zeros|aci": {
+  "coverage": 0.8999707460608822,
+  "early": 0.8998181818181817,
+  "width": 2.715078502664365,
+  "lower_nonpositive": 0.7887633158090829
+ },
+ "zeros|agaci": {
+  "coverage": 0.9076050130752484,
+  "early": 0.923,
+  "width": 2.4681069858942517,
+  "lower_nonpositive": 0.900962948788601
+ },
+ "halved|fixed": {
+  "coverage": 0.9515253508496682,
+  "early": 0.9593636363636363,
+  "width": 2.835466433426407,
+  "lower_nonpositive": 1.0
+ },
+ "halved|aci": {
+  "coverage": 0.9003065262495785,
+  "early": 0.9027272727272727,
+  "width": 2.3721566013596767,
+  "lower_nonpositive": 0.8304210279024763
+ },
+ "halved|agaci": {
+  "coverage": 0.904306044706647,
+  "early": 0.9106363636363639,
+  "width": 2.3557107606938517,
+  "lower_nonpositive": 0.9571036893718662
+ },
+ "leak|fixed": {
+  "coverage": 0.901649863992994,
+  "early": 0.9114545454545454,
+  "width": 2.247389492678936,
+  "lower_nonpositive": 1.0
+ },
+ "leak|aci": {
+  "coverage": 0.89980430121047,
+  "early": 0.9003636363636364,
+  "width": 2.546356173949262,
+  "lower_nonpositive": 0.7812464903737948
+ },
+ "leak|agaci": {
+  "coverage": 0.9053940520413003,
+  "early": 0.9068181818181817,
+  "width": 2.401263018496265,
+  "lower_nonpositive": 0.9154499346267891
+ },
+ "levels|fixed": {
+  "coverage": 0.9006816360176557,
+  "early": 0.9107272727272726,
+  "width": 2.24740552816221,
+  "lower_nonpositive": 1.0
+ },
+ "levels|aci": {
+  "coverage": 0.89996438250329,
+  "early": 0.9005454545454544,
+  "width": 2.566852551023025,
+  "lower_nonpositive": 0.7859563610124812
+ },
+ "levels|agaci": {
+  "coverage": 0.9016142170011779,
+  "early": 0.9053636363636361,
+  "width": 2.335894411082037,
+  "lower_nonpositive": 0.9171704101631338
+ }
+}

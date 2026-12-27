@@ -1,0 +1,11 @@
+results/paths.npz
+data/prices.csv
+data/forecasts.npz
+__pycache__/
+.pytest_cache/
+.venv/
+*.aux
+*.log
+*.out
+*.nbi
+*.nbc

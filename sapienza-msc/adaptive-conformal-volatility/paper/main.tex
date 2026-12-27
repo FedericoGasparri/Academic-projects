@@ -1,0 +1,378 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.9]{helvet}
+\usepackage[margin=2.45cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx,booktabs,array,caption,enumitem,titlesec,fancyhdr,microtype,xcolor}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink]{hyperref}
+\definecolor{ink}{HTML}{0F3F78}
+\graphicspath{{figures/}}
+\input{generated/numbers}
+
+\captionsetup{font=small,labelfont=bf,labelsep=period,justification=justified,skip=5pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{15pt plus 3pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt}{3pt}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0.3pt}
+\fancyhead[L]{\small Adaptive conformal bounds for equity volatility}\fancyhead[R]{\small F.\ Gasparri}
+\fancyfoot[C]{\small\thepage}\setlength{\headheight}{14pt}
+\theoremstyle{plain}\newtheorem{proposition}{Proposition}
+\newcommand{\E}{\mathbb{E}}\newcommand{\PP}{\mathbb{P}}\newcommand{\F}{\mathcal{F}}
+\newcommand{\1}{\mathbf{1}}\newcommand{\err}{\mathrm{err}}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+\newcommand{\note}[1]{\par\vspace{3pt}{\footnotesize\textit{Notes.} #1\par}}
+\setlength{\parskip}{0pt}\setlength{\parindent}{1.4em}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\hypersetup{pdftitle={What Does Adaptivity Buy? Conformal Prediction Bounds for Equity Volatility},pdfauthor={Federico Gasparri}}
+
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries What Does Adaptivity Buy?\par}\vspace{5pt}
+{\Large Conformal Prediction Bounds\\[2pt] for Equity Volatility\par}\vspace{13pt}
+{\large Federico Gasparri\par}\vspace{3pt}
+{\normalsize December 2026\par}
+\end{center}
+\vspace{4pt}
+\begin{abstract}\noindent
+Adaptive conformal inference (ACI) corrects the level of a prediction bound after every success and every miss, and is usually judged by how closely its rolling coverage follows the target. This paper asks what the correction adds once volatility is already modelled, using eleven stocks and indices from 2006 to 2026. Four results follow. First, stable rolling coverage is a property of the algorithm. A closed form with no data in it predicts a standard deviation of \theoryHigh{} points for 500-day coverage at a step size of 0.05. The data give \localHigh{}, and forecasts shuffled in random order give \placeboHigh{}, while a bound that is correct every day would give \iidSd{}. Second, with an asymmetric GARCH forecast, adaptation does not improve the quantile score. The change is $+$\lossLow\% at a step size of 0.005, which is not significant, and $+$\lossHigh\% at 0.05, because the bound is too narrow in calm markets and too wide in turbulent ones. Third, adaptation is valuable when the forecast is poor. It lowers the score of a constant-volatility forecast by up to \conAg\%, but replacing that forecast with the asymmetric GARCH lowers it by \totalGain\%, and the repaired forecast remains \conAgGap\% worse. Fourth, aggregating step sizes (AgACI) removes the need to choose one. It is never significantly worse than any single step size and often better than the best, yet it does not beat a fixed level when the forecast is good. Results for 2024--2026, a period not used for any choice, are similar. The useful part of the conformal method is a simple one, calibrating a sensible score on past data, and it matters most in the far tail.
+
+\vspace{6pt}\noindent\textbf{Keywords:} conformal prediction, adaptive conformal inference, volatility, GARCH, Value-at-Risk, forecast evaluation.
+\end{abstract}
+
+\section{Introduction}
+
+A bound on tomorrow's price move is useful if it holds as often as promised and is no wider than necessary. Volatility models of the GARCH family \cite{engle,bollerslev} supply such bounds under a distributional assumption. Conformal prediction \cite{vovk} replaces that assumption with the empirical distribution of past forecast errors, but its guarantee requires exchangeable data, which financial returns are not.
+
+Adaptive conformal inference (ACI) of Gibbs and Cand\`es \cite{gibbs21} removes the requirement. It raises the nominal level after a miss and lowers it after a success, and its long-run coverage is correct for any data. Stock volatility was one of the original applications, and the evidence offered there was a plot of rolling coverage that stays close to 90\%. Later work aggregates several step sizes \cite{zaffran,gibbs24} or recasts the update as a control problem \cite{pid}.
+
+This paper asks what the adaptive step contributes to a volatility bound that already rests on a good forecast. The question has a practical side, because adaptation has a cost: a level that moves after every observation adds noise to the bound. It also has a methodological side, because the usual evidence, stable rolling coverage, may say little about the quality of the bound. The contribution is fourfold.
+\begin{enumerate}
+\item Closed forms for the variability of rolling coverage and of conditional coverage under ACI. They depend on the step size, the level and the window, and match both simulations and market data.
+\item A decomposition of forecast quality into volatility dynamics, asymmetry, tail shape, conformal calibration and adaptation, measured by a proper score on eleven series over two decades.
+\item A map of the cases in which adaptation helps, from simulations in which the correct bound is known and from targets other than daily returns.
+\item Direct tests of an aggregation of step sizes against each of its components, including the best one in hindsight.
+\end{enumerate}
+
+Several papers have noted that long-run coverage is a weak criterion. Bastani et al.\ \cite{bastani} propose guarantees conditional on the threshold, Gibbs and Cand\`es \cite{gibbs24} check that their second algorithm is not merely reactive, and Susmann et al.\ \cite{susmann} stress regret alongside coverage. Szabadv\'ary \cite{szab} shows that the guarantee of ACI does not need conformal predictors at all. In finance, Aich et al.\ \cite{aich} find that conformal intervals often score worse than volatility-based ones. The present paper adds a quantitative benchmark for rolling coverage and separates the effect of the forecast from the effect of the adaptive step.
+
+\section{Bounds and calibration}\label{sec:setup}
+
+\subsection{The target and the forecasts}
+
+Let $r_t$ be the daily log return in percent. The target is the realised volatility measure $y_t=|r_t|$. An upper bound $U_t$ for $y_t$ is a set of the form $\{r_t^2\le U_t^2\}$, so nothing changes if the target is stated as squared returns. An upper bound is the natural object. A symmetric interval around a variance forecast, $\hat\sigma^2_t(1\mp q)$, has a negative lower limit whenever $q>1$, and at the 90\% level this happens on \negFixed\% of days in the sample used here. Such an interval is a one-sided bound in disguise.
+
+The forecast $\hat\sigma_t$ uses returns up to day $t-1$. Four models are compared, all with zero mean and re-estimated every day on the last 1000 returns:
+\begin{equation}
+r_t=\sigma_t\varepsilon_t,\qquad \sigma_t^2=\omega+\bigl(\alpha_1+\gamma\,\1\{r_{t-1}<0\}\bigr)r_{t-1}^2+\beta\sigma_{t-1}^2 .\label{eq:garch}
+\end{equation}
+\emph{Constant} sets $\alpha_1=\gamma=\beta=0$, so that the forecast is the root mean square of the window. \emph{GARCH-N} and \emph{GARCH-$t$} set $\gamma=0$, with normal or Student-$t$ errors \cite{bollerslev87}. \emph{GJR-$t$} leaves $\gamma$ free, so that losses can raise volatility more than gains \cite{gjr}, and has Student-$t$ errors. Each model implies a quantile of $\varepsilon_t$ and therefore a bound that needs no calibration, called the \emph{model quantile} below.
+
+\subsection{Conformal calibration}
+
+Conformal bounds replace the model quantile with the empirical quantile of past scores. The main score is the ratio $s_t=y_t/\hat\sigma_t$. Let $\hat Q_t(p)$ be the $\lceil (n+1)p\rceil$-th smallest of the last $n$ scores, with $n=1250$ or all available scores if fewer. The bound at level $a$ is
+\begin{equation}
+U_t(a)=\hat\sigma_t\,\hat Q_t(1-a).\label{eq:bound}
+\end{equation}
+Today's score never enters its own calibration set. When $1-a$ asks for more than the largest score, the theory returns an infinite bound. The largest score is used instead, which is favourable to adaptive methods in every comparison below. The \emph{fixed level} method sets $a=\alpha$, with $\alpha=0.10$ unless stated otherwise.
+
+\subsection{Adaptive methods}
+
+ACI replaces $\alpha$ with a level $\alpha_t$ that reacts to errors. With $\err_t=\1\{y_t>U_t(\alpha_t)\}$ and step size $\eta>0$,
+\begin{equation}
+\alpha_{t+1}=\alpha_t+\eta(\alpha-\err_t),\qquad \alpha_1=\alpha .\label{eq:aci}
+\end{equation}
+A miss lowers the level by $\eta(1-\alpha)$ and widens the bound, and a success raises it by $\eta\alpha$. The original volatility application uses $\eta=0.005$ \cite{gibbs21}. The other methods are:
+\begin{itemize}
+\item \textbf{Weighted ACI} \cite{gibbs21}, in which $\err_t$ is replaced by an exponentially weighted mean of past errors with decay 0.95.
+\item \textbf{DtACI} \cite{gibbs24}, which averages the levels of several ACI experts with weights that can be re-learned after a change. The experts use $\eta\in\{0.002,0.005,0.01,0.02,0.05,0.1\}$.
+\item \textbf{AgACI} \cite{zaffran}, which averages the bounds of the experts by Bernstein online aggregation \cite{boa} under the quantile score. Here the fixed level ($\eta=0$) is added to the experts, so that the aggregation can choose not to adapt. Only the upper bound is aggregated, since the target has no lower one. Section~\ref{sec:agaci} measures the effect of the added expert.
+\item \textbf{Quantile tracking} \cite{pid}, which updates the threshold rather than the level and adds an integral term for accumulated errors. This is the PI part of conformal PID control. Its step size is 0.002 times the range of recent scores, chosen as explained in Section~\ref{sec:data}.
+\end{itemize}
+
+\section{What rolling coverage measures}\label{sec:theory}
+
+Rolling coverage over $W$ days, $C_{s,W}=1-W^{-1}\sum_{t=s}^{s+W-1}\err_t$, is the standard diagnostic for adaptive methods. Three elementary results show what it can and cannot reveal.
+
+\begin{proposition}[Identity]\label{prop:id}
+For any data, any forecast and any score, ACI satisfies
+\begin{equation}
+C_{s,W}-(1-\alpha)=\frac{\alpha_{s+W}-\alpha_s}{\eta W}.\label{eq:identity}
+\end{equation}
+\end{proposition}
+\begin{proof}
+Sum \eqref{eq:aci} over $t=s,\dots,s+W-1$ and divide by $\eta W$.
+\end{proof}
+
+The long-run guarantee of \cite{gibbs21} is the case $s=1$ with a bounded level. Read locally, \eqref{eq:identity} says that rolling coverage reports how far the level has moved between two dates, scaled by $\eta W$. At $\eta=0.05$ and $W=500$ the scale is 25, so a change in the level of 0.10 moves coverage by 0.4 points. The forecast does not appear.
+
+\begin{proposition}[Benchmark]\label{prop:iid}
+If $U_t$ is correct every day, in the sense that $\PP(y_t>U_t\mid\F_{t-1})=\alpha$, the errors are independent and $C_{s,W}$ has standard deviation $\sqrt{\alpha(1-\alpha)/W}$.
+\end{proposition}
+\begin{proof}
+The conditional law of $\err_t$ given the past is Bernoulli with a constant parameter, hence the errors are independent, and $C_{s,W}$ is a binomial proportion.
+\end{proof}
+
+With $\alpha=0.10$ and $W=500$ the benchmark is \iidSd{} points. Rolling coverage that is steadier than this is not better than a correct bound. For stationary errors with miss probability $\alpha$ it can only arise if the errors are, on balance, negatively autocorrelated, that is, if the method makes a success more likely after a miss.
+
+\begin{proposition}[ACI with known quantiles]\label{prop:noise}
+Let scores be i.i.d.\ with a continuous distribution whose quantiles are known, and suppose that $\alpha_t$ remains in $[0,1]$. In the stationary regime $\E[\alpha_t]=\alpha$, the conditional miss probability on day $t$ is $\alpha_t$, and
+\begin{gather}
+\mathrm{sd}(\alpha_t)=\sqrt{\tfrac12\,\eta\,\alpha(1-\alpha)},\label{eq:level}\\
+\mathrm{sd}(C_{s,W})=\frac{\sqrt{\eta\,\alpha(1-\alpha)\,\bigl(1-(1-\eta)^W\bigr)}}{\eta W}\;\approx\;\frac{1}{W}\sqrt{\frac{\alpha(1-\alpha)}{\eta}}\quad\text{for large }\eta W.\label{eq:local}
+\end{gather}
+\end{proposition}
+\begin{proof}
+Given $\alpha_t$, the error is Bernoulli with parameter $\alpha_t$, so $\E[\alpha_{t+1}-\alpha\mid\alpha_t]=(1-\eta)(\alpha_t-\alpha)$. The mean is therefore $\alpha$ and the lag-$k$ autocorrelation is $(1-\eta)^k$. With $v=\mathrm{var}(\alpha_t)$ and $\E[\alpha_t(1-\alpha_t)]=\alpha(1-\alpha)-v$, stationarity requires $v=(1-\eta)^2v+\eta^2\{\alpha(1-\alpha)-v\}$, which gives $v=\eta\alpha(1-\alpha)/2$. By \eqref{eq:identity}, $\mathrm{var}(C_{s,W})=2v\{1-(1-\eta)^W\}/(\eta W)^2$.
+\end{proof}
+
+Equation \eqref{eq:level} agrees with the leading term derived by Zaffran et al.\ \cite{zaffran} for exchangeable data. The condition on $\alpha_t$ is an approximation, since the recursion can leave $[0,1]$, but Figure~\ref{fig:closed} shows that the formulas remain accurate at every step size considered.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{closed_form}
+\caption{Variability of (a) 500-day coverage and (b) coverage conditional on the past, by step size. Lines are equations \eqref{eq:local} and \eqref{eq:level}. Simulated points use the true volatility (Section~\ref{sec:sim}). Data points are averages over eleven series.}\label{fig:closed}
+\end{figure}
+
+The two formulas pull in opposite directions. A larger step makes rolling coverage \emph{steadier}, in proportion to $1/\sqrt{\eta}$, and coverage on any given day \emph{less accurate}, in proportion to $\sqrt{\eta}$. At $\eta=0.05$ the standard deviation of 500-day coverage is \theoryHigh{} points, one fifth of the benchmark for a correct bound, while the probability of a miss on a given day has a standard deviation of \levelHigh{} points around its target of 10. Choosing a method by the smoothness of its rolling coverage therefore favours, when the forecast is good, the step that does the most harm.
+
+A practical reading follows. When the forecast is good, \eqref{eq:level} is the price of adaptation. Adaptation can pay only if the errors in conditional coverage that it removes are larger than the noise that it adds.
+
+\section{Data and evaluation}\label{sec:data}
+
+Daily prices come from Yahoo Finance and run from January 2000 to 24 December 2026 for seven large US stocks and four indices (Table~\ref{tab:data}). Returns use closing prices adjusted for splits and dividends. After 1000 days of estimation and at least 500 days of calibration, evaluation starts on 3 April 2006 for every series, so it includes the 2008 crisis.
+
+\begin{table}[t]\centering\small
+\caption{Series, and coverage of 90\% bounds based on the GJR-$t$ forecast}\label{tab:data}
+\begin{tabular}{@{}lrrrrrrrr@{}}\toprule
+& Days & \multicolumn{4}{c}{Daily return (\%)} & Range & \multicolumn{2}{c}{Coverage (\%)}\\ \cmidrule(lr){3-6}\cmidrule(l){8-9}
+Series & evaluated & St.\ dev. & Kurtosis & Min. & Max. & vol.\ (\%) & Model & Fixed\\ \midrule
+\tabinput{generated/data}\bottomrule
+\end{tabular}
+\note{Return statistics cover 2000--2026. Kurtosis is 3 for a normal distribution. Range volatility is the mean of the Parkinson measure (Section~\ref{sec:targets}). Model is the Student-$t$ quantile, Fixed the conformal bound at a fixed level.}
+\end{table}
+
+Bounds are compared with the quantile score, or pinball loss, at level $\tau=1-\alpha$ \cite{koenker,gneiting}:
+\begin{equation}
+\ell_\tau(y,U)=(y-U)\bigl(\tau-\1\{y<U\}\bigr).\label{eq:pinball}
+\end{equation}
+Its expectation is lowest at the correct bound, so it rewards coverage and sharpness together. Score differences are averaged over the series trading on each date, which accounts for common shocks, and tested in the manner of Diebold and Mariano \cite{dm} with Newey-West standard errors \cite{nw} and 20 lags. Calibration is checked with the tests of Kupiec \cite{kupiec} for unconditional coverage and Christoffersen \cite{christoffersen} for independence, and by coverage in quintiles of the volatility of the previous 22 days.
+
+Data up to the end of 2023 form the development period. The only tuned quantity is the step size of quantile tracking, chosen there among four values, and results for several step sizes of ACI are always reported. The years 2024--2026 were not used for any choice.
+
+\section{Results}\label{sec:results}
+
+\subsection{Rolling coverage does not identify good forecasts}
+
+Figure~\ref{fig:local} shows rolling coverage for the S\&P 500. The fixed level drifts in and out of the band expected of a correct bound. ACI stays within one point of 90\% throughout. It also stays inside the band, within two points, with a constant forecast and with the GJR-$t$ forecasts in random order, a placebo that carries no information about which days are volatile.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{local}
+\caption{Coverage of 90\% bounds over the previous 500 days, S\&P 500, ACI with $\eta=0.05$. The shaded band is $90\pm\iidBand$ points, the 95\% range for a correct bound.}\label{fig:local}
+\end{figure}
+
+Across the eleven series, the standard deviation of rolling coverage at $\eta=0.05$ is \localHigh{} points with the GJR-$t$ forecast and \placeboHigh{} with the placebo. The closed form gives \theoryHigh{}. The placebo bound thus looks steadier than a correct one, at \iidSd{}, and its overall coverage is \placeboCov\%. It is also \placeboWidth\% wider on average than the fixed-level GJR-$t$ bound, and its quantile score is \placeboLoss\% worse. Neither fact is visible in Figure~\ref{fig:local}.
+
+\subsection{Where the accuracy comes from}
+
+Figure~\ref{fig:ladder} splits the quantile score into steps. Modelling volatility dynamics lowers the score by \dynamicsGain\%, with a standard error of \dynamicsSe. Asymmetry adds \asymmetryGain\% and Student-$t$ errors \tailsGain\%. Conformal calibration of the GJR-$t$ forecast raises the score slightly, by \conformalGain\%, since an empirical quantile is noisier than a parametric one that is nearly right. No adaptive method improves significantly on the fixed level, and a step size of 0.05 gives back about half (\giveBack\%) of the total gain from modelling volatility.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.93\textwidth]{ladder}
+\caption{Change in the quantile score from each component, 90\% bounds, average over eleven series. The first three steps compare model quantiles. Calibration is measured against the model quantile, and adaptation against the fixed level. Bars are 95\% intervals. Figures on the right refer to 2006--2026.}\label{fig:ladder}
+\end{figure}
+
+Calibration has another benefit. The model quantile of the GJR-$t$ fails the coverage test at 5\% for three series out of eleven, and the fixed-level conformal bound for none. The choice of score matters more than adaptation as well. With a fixed level, calibrating the ratio gives a quantile score \scoreGain\% lower than calibrating the difference $y_t-\hat\sigma_t$, and a standard deviation of rolling coverage of \fixedSd{} points instead of \scoreGjr.
+
+\subsection{Comparison of methods}
+
+Table~\ref{tab:methods} compares the methods on the GJR-$t$ forecast. Two groups emerge.
+
+\begin{table}[t]\centering\small
+\caption{90\% bounds based on the GJR-$t$ forecast}\label{tab:methods}
+\begin{tabular}{@{}lrrrlrlrrrr@{}}\toprule
+& & & \multicolumn{4}{c}{Change in score (\%)} & St.\ dev. & Quintile & \multicolumn{2}{c}{Rejections}\\ \cmidrule(lr){4-7}\cmidrule(l){10-11}
+Method & Cov. & Width & \multicolumn{2}{c}{2006--26} & \multicolumn{2}{c}{2024--26} & rolling & gap & Cov. & Ind.\\ \midrule
+\tabinput{generated/methods}\bottomrule
+\end{tabular}
+\note{Averages over eleven series. Width is the mean bound in percent per day. Score changes are relative to the fixed level, with standard errors in parentheses. The rolling column is the standard deviation of 500-day coverage. The quintile gap is the mean absolute deviation from 90\% across quintiles of past volatility. Rejections count series at the 5\% level (coverage and independence tests). All columns use 2006--2026 unless stated.}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{steps}
+\caption{Quantile score of ACI relative to the fixed level, by step size. Bars are 95\% intervals.}\label{fig:steps}
+\end{figure}
+
+Methods that adapt slowly are close to the fixed level. ACI with $\eta=0.005$, the value of the original application, changes the score by $+$\lossLow\% with a standard error of \lossSeLow. DtACI, AgACI and quantile tracking differ by \lossDt\%, \lossAg\% and \lossPi\%, and none of the differences is significant at the 5\% level. AgACI places \weightSmall\% of its weight on step sizes of 0.01 or less, including zero. The aggregation learns, in effect, not to adapt. Section~\ref{sec:agaci} examines it in detail.
+
+Methods that adapt quickly are worse, and the damage grows with the step (Figure~\ref{fig:steps}): $+$\lossMid\% at 0.02, $+$\lossHigh\% at 0.05 and $+$\lossTop\% at 0.1. Part of this reflects rare days on which the level becomes so low that the bound equals the largest score of the window (\capHigh\% of days at $\eta=0.05$). Keeping the level used in the bound at 0.01 or above reduces the cost to \floorLoss\%, still far from zero. The theoretical rule, which sets the bound to infinity on those days, would have an infinite score.
+
+By rolling coverage the ranking would be reversed. The most stable method, ACI with $\eta=0.1$, has the worst score and fails the independence test on all eleven series.
+
+\subsection{Where the misses fall}
+
+Figure~\ref{fig:quintiles} explains the cost. With the GJR-$t$ forecast and a fixed level, coverage is \fixedCalm\% in the calmest fifth of days and \fixedWild\% in the most volatile. ACI with $\eta=0.05$ turns this into \highCalm\% and \highWild\%. Large moves cause misses, misses lower the level, and the bound is then widened in markets for which the volatility forecast has already risen. The correction is applied twice. In calm markets successes accumulate, and the level rises until a small move is enough to cause a miss. Average coverage is 90.0\%, but calm and turbulent markets each receive the wrong amount.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{quintiles}
+\caption{Coverage of 90\% bounds by quintile of realised volatility over the previous 22 days, average over eleven series, 2006--2026.}\label{fig:quintiles}
+\end{figure}
+
+The errors also become predictable. Under ACI with $\eta=0.05$ a miss is \clusterHigh{} points less likely after a miss than after a success, against \clusterFixed{} for the fixed level.
+
+\subsection{Adaptation as a repair}
+
+The constant forecast gives the opposite picture, in panel (b) of Figures~\ref{fig:steps} and~\ref{fig:quintiles}. A fixed level covers \conFixedCalm\% of calm days and only \conFixedWild\% of volatile ones. Here a run of misses does signal that volatility has risen, and adaptation helps: the score falls by \conLow\% at $\eta=0.005$, \conMid\% at $\eta=0.02$, and \conDt\% with DtACI and AgACI. The gains in 2024--2026 are smaller, at \conHoldDt--\conHoldAg\% for the same methods.
+
+The repair is incomplete. The best repaired bound, AgACI on the constant forecast, has a score \conAgGap\% higher (standard error \conAgGapSe) than the GJR-$t$ with a fixed level, and \conAgGapHold\% higher in 2024--2026 (\conAgGapHoldSe). A volatility model reacts to the size of yesterday's return. ACI sees only whether it exceeded the bound.
+
+\subsection{Crises}
+
+Averages could hide a benefit in the periods that matter most. Table~\ref{tab:crises} looks at three of them.
+
+\begin{table}[t]\centering\small
+\caption{Coverage, relative width and quantile score in three crises, 90\% bounds}\label{tab:crises}
+\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
+& & \multicolumn{3}{c}{Sep 2008--Mar 2009} & \multicolumn{3}{c}{20 Feb--30 Apr 2020} & \multicolumn{3}{c}{April 2025}\\ \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+Forecast & Method & Cov. & Width & Score & Cov. & Width & Score & Cov. & Width & Score\\ \midrule
+\tabinput{generated/crises}\bottomrule
+\end{tabular}
+\note{Pooled over eleven series. Width is the average ratio to the fixed level with the same forecast.}
+\end{table}
+
+Coverage does benefit. In spring 2020 the fixed-level GJR-$t$ bound covered \covCovidFixed\% of returns and ACI with $\eta=0.05$ covered \covCovidHigh\%. The price was a bound \widthCovidHigh\% wider on average and a score \lossCovidHigh\% worse. Figure~\ref{fig:crisis} shows why. For the S\&P 500 the adaptive bound exceeded 50\% per day in mid-March, more than five times the largest move seen so far that month, and it returned above 25\% in June after three misses in seven days. Slower adaptation is a better compromise. With $\eta=0.005$ the score is slightly lower than with a fixed level in 2008 and 2020 and slightly higher in 2025, though the episodes are too short for these differences to be conclusive.
+
+A user who must meet a coverage target through a crisis, whatever the cost, may prefer the fast step. A user who allocates capital in proportion to the bound would not.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.95\textwidth]{crisis}
+\caption{Absolute returns and 90\% bounds for the S\&P 500, February to July 2020.}\label{fig:crisis}
+\end{figure}
+
+\section{Simulations with a known answer}\label{sec:sim}
+
+On real data the correct bound is unknown. The simulations make it known. Returns follow a GJR-GARCH with Student-$t$ errors, a persistence of 0.98 and six degrees of freedom, in three designs: \emph{stable} parameters, \emph{level} shifts in which volatility doubles in alternate blocks of 500 days, and \emph{tail} shifts in which the errors alternate between 30 and 2.5 degrees of freedom with the same variance. The last design changes the score distribution in a way that no volatility forecast can absorb, and so favours adaptation. Each design has \simPaths{} paths of 3000 evaluated days. Table~\ref{tab:sim} reports the error in conditional coverage, which is computed exactly from the true distribution, and the excess of the quantile score over that of the correct bound.
+
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{4.6pt}
+\caption{Simulation results, 90\% bounds}\label{tab:sim}
+\begin{tabular}{@{}llrrrrrrrrrr@{}}\toprule
+& & \multicolumn{5}{c}{Conditional coverage error (points)} & \multicolumn{5}{c}{Excess quantile score (\%)}\\ \cmidrule(lr){3-7}\cmidrule(l){8-12}
+& & & \multicolumn{2}{c}{ACI, $\eta$} & & & & \multicolumn{2}{c}{ACI, $\eta$} & & \\ \cmidrule(lr){4-5}\cmidrule(lr){9-10}
+Design & Forecast & Fixed & 0.005 & 0.05 & DtACI & AgACI & Fixed & 0.005 & 0.05 & DtACI & AgACI\\ \midrule
+\tabinput{generated/simulation}\bottomrule
+\end{tabular}
+\note{Root mean square error of coverage conditional on the past, and average score relative to the correct bound. With the exception of the constant forecast, Monte Carlo standard errors are below 0.05 points for coverage errors and, outside ACI with $\eta=0.05$, below 0.2\% for scores. The GJR-$t$ is re-estimated every ten days.}
+\end{table}
+
+With the true volatility and stable parameters, a fixed level is almost optimal and each increase in the step adds the noise predicted by \eqref{eq:level}. The conditional error at $\eta=0.05$ is \simRmseHigh{} points, against \levelHigh{} from the formula. The cost at that step is \simLossHigh\%, close to the \lossHigh\% found in the data. Shifts in the level of volatility do not change the ranking, because an estimated GJR-$t$ absorbs most of them. With the constant forecast, DtACI and AgACI remove about two thirds of the excess score in these two designs.
+
+Tail shifts are the case in which adaptation helps even a perfect volatility forecast. DtACI lowers the excess score from \tailsFixed\% to \tailsDt\%. The gain is real but modest, although the change in tail shape is extreme. When volatility must also be estimated, it almost disappears.
+
+\section{Other targets}\label{sec:targets}
+
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{3.3pt}
+\caption{Bounds for losses and for the daily range}\label{tab:targets}
+\begin{tabular}{@{}llrrrrrrrrr@{}}\toprule
+& & \multicolumn{2}{c}{Model quantile} & \multicolumn{2}{c}{Fixed level} & \multicolumn{5}{c}{Change in score against fixed level (\%)}\\ \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-11}
+Target & Forecast & Cov. & Rej. & Cov. & Rej. & Model & ACI 0.005 & ACI 0.05 & DtACI & AgACI\\ \midrule
+\tabinput{generated/targets}\bottomrule
+\end{tabular}
+\note{Averages over eleven series, 2006--2026. Rej.\ counts the series for which the coverage test rejects at 5\%. Standard errors in parentheses. The return models imply no quantile for the range.}
+\end{table}
+
+\paragraph{Value-at-Risk.} Replacing $y_t$ with the loss $-r_t$ turns the bound into a Value-at-Risk. Table~\ref{tab:targets} shows that this is where conformal calibration is most useful. At the 99\% level the GARCH-N quantile covers \tailParN\% of days and is rejected on all \tailRejN{} series, and the GJR-$t$ quantile is rejected on \tailRejG. Calibration at a fixed level brings coverage to \tailFixN\% and \tailFixG\%, with no rejections.
+
+It is also where adaptation is most expensive. Even $\eta=0.005$ worsens the score by \tailLow\% with the GJR-$t$, and $\eta=0.05$ by \tailHigh\%. Equation \eqref{eq:level} shows why a small step is no longer innocuous. The noise relative to the target is $\sqrt{\eta(1-\alpha)/(2\alpha)}$, so at $\alpha=0.01$ a step of 0.005 gives the daily miss probability a standard deviation of \tailNoise{} points around a target of one point. A step size that is harmless at 90\% is not harmless at 99\%. Keeping the relative noise constant requires $\eta$ to shrink in proportion to $\alpha$.
+
+\paragraph{Daily range.} The Parkinson measure $\log(H_t/L_t)/\sqrt{4\log 2}$ \cite{parkinson} is a less noisy measure of volatility than the absolute return. Return-based forecasts are not designed for it, and misses are clustered: the independence test rejects for \rangeInd{} series out of eleven with the GJR-$t$. Slow adaptation then has something to correct. DtACI improves the score by \rangeDt\% (standard error \rangeDtSe), a small but significant gain.
+
+\section{Aggregating step sizes}\label{sec:agaci}
+
+The results so far make the choice of $\eta$ delicate. The best step is close to zero with a good forecast, near 0.02 with a constant one, and smaller again in the tail. AgACI is designed to remove this choice. Table~\ref{tab:agaci} tests it directly against ACI with single step sizes, including the one that turns out best after the fact, which a user could not have known.
+
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{4.2pt}
+\caption{Quantile score of AgACI relative to other methods (\%)}\label{tab:agaci}
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+& Best & \multicolumn{5}{c}{AgACI against, 2006--2026} & 2024--26\\ \cmidrule(lr){3-7}\cmidrule(l){8-8}
+Target and forecast & $\eta$ & Best $\eta$ & $\eta=0.005$ & $\eta=0.05$ & Fixed level & No zero & Best $\eta$\\ \midrule
+\tabinput{generated/agaci}\bottomrule
+\end{tabular}
+\note{Averages over eleven series, standard errors in parentheses. Negative values favour AgACI. Best $\eta$ is the ACI step size with the lowest score in the period considered, chosen after the fact and separately in the last column. No zero is AgACI without the fixed level among its experts.}
+\end{table}
+
+\paragraph{Against ACI.} No step size is significantly better than AgACI in any row, in the full sample or in 2024--2026. In four of the six cases AgACI is significantly better than the best single step over the full sample. This is possible because the weights change over time, and because an average of bounds is less noisy than each of them. Against the best step the gains are at most a few points. Against a badly chosen one they are large.
+
+\paragraph{What it learns.} Figure~\ref{fig:weights} shows the average weights. With the GJR-$t$ they concentrate on the smallest steps, and for the 99\% loss the fixed level alone receives \agTailWeight\%. With the constant forecast the weight moves to faster steps. The aggregation thus recognises from past losses whether adaptation is needed. The fixed-level expert matters most in the tail, where removing it raises the score by about \agZero\%.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{weights}
+\caption{Average weight of each step size in AgACI, 2006--2026, average over eleven series. A step of zero is the fixed level.}\label{fig:weights}
+\end{figure}
+
+\paragraph{Limits.} AgACI does not add information that the forecast lacks. It does not improve on a fixed level with the GJR-$t$ at the 90\% level, and for the 99\% loss it is \agTail\% worse (standard error \agTailSe), although the difference in 2024--2026 is only \agTailHold\% (\agTailHoldSe). It has no coverage guarantee of its own, and with constant forecasts it covers slightly too much, \agCovCon\% for returns and \agCovRange\% for the range. DtACI scores within three percent of AgACI except for the 99\% loss, where AgACI is \agTailDt\% better. Quantile tracking with its small tuned step does slightly better than AgACI when the forecast is good, improving on the fixed level by \piTail\% for the 99\% loss, but it gains only \piCon\% with the constant forecast, against \conAg\%. AgACI is therefore the safest choice among those examined when the quality of the forecast is unknown. It is not a reason to adapt when the forecast is known to be good.
+
+\section{Robustness and implementation}\label{sec:robust}
+
+\paragraph{Calibration window.} A rolling window is itself a form of adaptation. With the GJR-$t$ forecast and a fixed level, shortening it from 1250 to 125 days raises the score by \winShort\% (standard error \winShortSe) and lowers the standard deviation of rolling coverage to \winShortSd{} points, the pattern already seen for ACI. Using 250 days changes the score by \winQuarter\% (\winQuarterSe), and using all past scores improves it by \winLong\% (\winLongSe).
+
+\paragraph{Coverage does not reveal errors.} Since ACI reaches its target with any scores, it also reaches it with wrong ones. Table~\ref{tab:pitfalls} introduces four mistakes, one at a time, in a two-sided interval $\hat\sigma^2_t(1\mp q)$ for squared returns. If 1000 empty scores are left at zero when calibration starts, a fixed level reveals the problem, with coverage of \zeroEarly\% in the first 1000 days. Under ACI coverage is \zeroEarlyAci\%. If the level is halved although the score is already two-sided, the fixed interval covers \halvedFixed\% and ACI \halvedAci\%. Leaving the current score in the calibration set has little effect with windows of this length, although it is a form of look-ahead. A fixed-level version is a useful check on any adaptive implementation.
+
+\begin{table}[t]\centering\small
+\caption{Coverage (\%) of two-sided intervals under implementation errors}\label{tab:pitfalls}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+& \multicolumn{2}{c}{Fixed level} & \multicolumn{2}{c}{ACI, $\eta=0.05$} & \multicolumn{2}{c}{AgACI}\\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Implementation & First 1000 & All & First 1000 & All & First 1000 & All\\ \midrule
+\tabinput{generated/pitfalls}\bottomrule
+\end{tabular}
+\note{GJR-$t$ forecast, average over eleven series. First 1000 refers to the first 1000 days with an interval. AgACI combines step sizes of 0.01, 0.05, 0.1, 0.15 and 0.2 at quantile levels 0.05 and 0.95, except in the last row.}
+\end{table}
+
+\paragraph{Validation.} The GARCH likelihoods match an independent library, and ACI matches a direct implementation of its definition. Automated tests check that changing future returns leaves past bounds unchanged, that identity \eqref{eq:identity} holds for arbitrary scores, and that the closed forms agree with a long simulation. All tests accompany the code.
+
+\section{Limitations}\label{sec:limits}
+
+\begin{itemize}
+\item The stocks are large US companies that survived the whole sample. Smaller firms, or series with frequent changes in trading conditions, may need more adaptation.
+\item The horizon is one day. Forecasts deteriorate at longer horizons, where the balance between model and correction could shift.
+\item The daily range is the best volatility measure in the data. Realised variance from intraday prices would allow sharper tests.
+\item Infinite bounds are replaced by the largest score in the window. The measured cost of fast adaptation depends on this choice, though its sign does not in the variants examined.
+\item Many comparisons are reported without a correction for multiplicity. The main conclusions rest on differences of several standard errors, and marginal ones should be read with caution.
+\item Quantile tracking is implemented without the forecasting component of the full method, which might improve it.
+\end{itemize}
+
+\section{Conclusion}\label{sec:conclusion}
+
+Adaptive conformal inference delivers the coverage it promises, with any forecast. This is a strength as a guarantee and a weakness as evidence. The stability of rolling coverage under ACI follows from the step size, and a forecast in random order shares it. A bound that is correct every day would look \emph{less} stable.
+
+Measured by a proper score, the accuracy of a volatility bound comes mainly from modelling volatility, then from asymmetry. Calibrating the ratio of outcome to forecast on past data adds reliable coverage at almost no cost and is most valuable at the 99\% level. Adapting that level adds nothing measurable when the step is small and does harm when it is large. Adaptation earns its place when the forecast misses something persistent, as with a constant volatility or, to a small extent, the daily range. When it is not known in advance whether that is the case, AgACI is the natural choice: it is never significantly worse than any single step size, and it stops adapting when adaptation does not pay.
+
+Three recommendations follow for applied work. Report a proper score and coverage by market regime next to rolling coverage, and compare the latter with its binomial benchmark. Run the same procedure with a fixed level, both as a baseline and as a check on the code. If adaptation is used, aggregate several step sizes with AgACI and include zero among them. If a single step must be chosen, scale it down with the target level.
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1.5pt}
+\bibitem{aich} A. Aich, A. B. Aich and D. C. Jain. Temporal Conformal Prediction (TCP): Rolling calibration for financial risk forecasting. arXiv:2507.05470, 2025.
+\bibitem{pid} A. N. Angelopoulos, E. J. Cand\`es and R. J. Tibshirani. Conformal PID control for time series prediction. \emph{Advances in Neural Information Processing Systems}, 36, 2023.
+\bibitem{bastani} O. Bastani, V. Gupta, C. Jung, G. Noarov, R. Ramalingam and A. Roth. Practical adversarial multivalid conformal prediction. \emph{Advances in Neural Information Processing Systems}, 35, 2022.
+\bibitem{bollerslev} T. Bollerslev. Generalized autoregressive conditional heteroskedasticity. \emph{Journal of Econometrics}, 31(3):307--327, 1986.
+\bibitem{bollerslev87} T. Bollerslev. A conditionally heteroskedastic time series model for speculative prices and rates of return. \emph{Review of Economics and Statistics}, 69(3):542--547, 1987.
+\bibitem{christoffersen} P. F. Christoffersen. Evaluating interval forecasts. \emph{International Economic Review}, 39(4):841--862, 1998.
+\bibitem{dm} F. X. Diebold and R. S. Mariano. Comparing predictive accuracy. \emph{Journal of Business and Economic Statistics}, 13(3):253--263, 1995.
+\bibitem{engle} R. F. Engle. Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. \emph{Econometrica}, 50(4):987--1007, 1982.
+\bibitem{gibbs21} I. Gibbs and E. Cand\`es. Adaptive conformal inference under distribution shift. \emph{Advances in Neural Information Processing Systems}, 34, 2021.
+\bibitem{gibbs24} I. Gibbs and E. J. Cand\`es. Conformal inference for online prediction with arbitrary distribution shifts. \emph{Journal of Machine Learning Research}, 25:1--36, 2024.
+\bibitem{gjr} L. R. Glosten, R. Jagannathan and D. E. Runkle. On the relation between the expected value and the volatility of the nominal excess return on stocks. \emph{Journal of Finance}, 48(5):1779--1801, 1993.
+\bibitem{gneiting} T. Gneiting and A. E. Raftery. Strictly proper scoring rules, prediction, and estimation. \emph{Journal of the American Statistical Association}, 102(477):359--378, 2007.
+\bibitem{koenker} R. Koenker and G. Bassett. Regression quantiles. \emph{Econometrica}, 46(1):33--50, 1978.
+\bibitem{kupiec} P. H. Kupiec. Techniques for verifying the accuracy of risk measurement models. \emph{Journal of Derivatives}, 3(2):73--84, 1995.
+\bibitem{nw} W. K. Newey and K. D. West. A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. \emph{Econometrica}, 55(3):703--708, 1987.
+\bibitem{parkinson} M. Parkinson. The extreme value method for estimating the variance of the rate of return. \emph{Journal of Business}, 53(1):61--65, 1980.
+\bibitem{susmann} H. Susmann, A. Chambaz and J. Josse. AdaptiveConformal: An R package for adaptive conformal inference. arXiv:2312.00448, 2023.
+\bibitem{szab} J. Hallberg Szabadv\'ary. Nothing conformal about adaptive conformal inference. arXiv:2409.15548, 2024.
+\bibitem{vovk} V. Vovk, A. Gammerman and G. Shafer. \emph{Algorithmic Learning in a Random World}. Springer, 2005.
+\bibitem{boa} O. Wintenberger. Optimal learning with Bernstein online aggregation. \emph{Machine Learning}, 106:119--141, 2017.
+\bibitem{zaffran} M. Zaffran, O. F\'eron, Y. Goude, J. Josse and A. Dieuleveut. Adaptive conformal predictions for time series. \emph{Proceedings of the 39th International Conference on Machine Learning}, PMLR 162:25834--25866, 2022.
+\end{thebibliography}
+\end{document}

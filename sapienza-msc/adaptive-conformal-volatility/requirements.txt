@@ -1,0 +1,8 @@
+numpy
+pandas
+scipy
+numba
+matplotlib
+pytest
+arch        # tests only
+yfinance    # data download only
